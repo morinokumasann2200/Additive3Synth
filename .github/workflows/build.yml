@@ -1,0 +1,44 @@
+name: Build Additive3Synth Packages
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch JUCE if not present
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "JUCE/CMakeLists.txt")) {
+            git clone --depth 1 https://github.com/juce-framework/JUCE.git JUCE
+          }
+
+      - name: Configure CMake
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build VST3 and Standalone
+        run: cmake --build build --config Release --target Additive3Synth_VST3 Additive3Synth_Standalone --parallel
+
+      - name: Assemble Windows distribution folder
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "dist_win/Additive3_Windows/Plugins" | Out-Null
+          Copy-Item -Recurse -Force "build/Additive3Synth_artefacts/Release/VST3/Additive3.vst3" "dist_win/Additive3_Windows/Plugins/Additive3.vst3"
+          Copy-Item -Force "build/Additive3Synth_artefacts/Release/Standalone/Additive3.exe" "dist_win/Additive3_Windows/Additive3.exe"
+          if (Test-Path "packaging/windows/Install_Windows.bat") {
+            Copy-Item -Force "packaging/windows/Install_Windows.bat" "dist_win/Additive3_Windows/Install_Windows.bat"
+          }
+          if (Test-Path "packaging/windows/Readme_Windows.txt") {
+            Copy-Item -Force "packaging/windows/Readme_Windows.txt" "dist_win/Additive3_Windows/Readme_Windows.txt"
+          }
+
+      - name: Upload Windows Distribution Package
+        uses: actions/upload-artifact@v4
+        with:
+          name: Additive3_Windows_x64
+          path: dist_win/Additive3_Windows
